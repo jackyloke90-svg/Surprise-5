@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STRA Market Intelligence Hub</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a5f;
+            --secondary: #2d6a4f;
+            --accent: #f9a825;
+            --light: #f8f9fa;
+            --dark: #1a1a2e;
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, #1e3a5f 0%, #0d1b2a 100%);
+            min-height: 100vh;
+            position: fixed;
+            width: 260px;
+            padding-top: 20px;
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.8);
+            padding: 12px 20px;
+            margin: 4px 12px;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background: rgba(249, 168, 37, 0.2);
+            color: #f9a825;
+        }
+        .sidebar .brand {
+            color: #f9a825;
+            font-size: 1.4rem;
+            font-weight: 700;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+        }
+        .main-content {
+            margin-left: 260px;
+            padding: 30px;
+        }
+        .card {
+            background: rgba(255,255,255,0.95);
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2d6a4f 100%);
+            color: white;
+            border-radius: 16px 16px 0 0 !important;
+            padding: 16px 20px;
+            font-weight: 600;
+        }
+        .event-card {
+            border-left: 4px solid #f9a825;
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+        .event-card:hover {
+            transform: translateX(5px);
+        }
+        .event-card.high-demand { border-left-color: #e53935; }
+        .event-card.medium-demand { border-left-color: #fb8c00; }
+        .event-card.low-demand { border-left-color: #43a047; }
+        .demand-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .demand-high { background: #ffebee; color: #c62828; }
+        .demand-medium { background: #fff3e0; color: #ef6c00; }
+        .demand-low { background: #e8f5e9; color: #2e7d32; }
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0 auto;
+        }
+        .score-high { background: linear-gradient(135deg, #43a047, #2e7d32); color: white; }
+        .score-medium { background: linear-gradient(135deg, #fb8c00, #f57c00); color: white; }
+        .score-low { background: linear-gradient(135deg, #e53935, #c62828); color: white; }
+        .heatmap-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            padding: 20px;
+        }
+        .heatmap-cell {
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            color: white;
+            font-weight: 600;
+        }
+        .heat-low { background: linear-gradient(135deg, #81c784, #4caf50); }
+        .heat-medium { background: linear-gradient(135deg, #ffb74d, #ff9800); }
+        .heat-high { background: linear-gradient(135deg, #e57373, #f44336); }
+        .surge-indicator {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .nav-tabs .nav-link {
+            color: #1e3a5f;
+            font-weight: 500;
+        }
+        .nav-tabs .nav-link.active {
+            background: #1e3a5f;
+            color: white;
+            border-radius: 8px 8px 0 0;
+        }
+        .page-title {
+            color: white;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        .page-subtitle {
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Mock Data
+        const malaysiaEvents = [
+            { id: 1, name: "Hari Raya Aidilfitri", date: "2026-03-17", endDate: "2026-03-23", type: "festival", demand: "high", location: "Nationwide" },
+            { id: 2, name: "Chinese New Year", date: "2027-02-17", endDate: "2027-02-19", type: "festival", demand: "high", location: "Nationwide" },
+            { id: 3, name: "School Holidays (Term 1)", date: "2026-03-07", endDate: "2026-03-15", type: "school", demand: "medium", location: "Nationwide" },
+            { id: 4, name: "Taylor Swift - The Eras Tour", date: "2026-01-24", endDate: "2026-01-26", type: "concert", demand: "high", location: "Kuala Lumpur" },
+            { id: 5, name: "Coldplay - Music of the Spheres", date: "2026-01-30", endDate: "2026-02-02", type: "concert", demand: "high", location: "Kuala Lumpur" },
+            { id: 6, name: "Malaysia Open 2026 (Badminton)", date: "2026-01-06", endDate: "2026-01-12", type: "sports", demand: "high", location: "Kuala Lumpur" },
+            { id: 7, name: "Deepavali", date: "2026-10-20", endDate: "2026-10-22", type: "festival", demand: "medium", location: "Nationwide" },
+            { id: 8, name: "School Holidays (Term 2)", date: "2026-05-23", endDate: "2026-05-31", type: "school", demand: "medium", location: "Nationwide" },
+            { id: 9, name: "Merdeka Day", date: "2026-08-31", endDate: "2026-08-31", type: "festival", demand: "high", location: "Nationwide" },
+            { id: 10, name: "Ed Sheeran Mathematics Tour", date: "2026-02-24", endDate: "2026-02-25", type: "concert", demand: "high", location: "Kuala Lumpur" },
+            { id: 11, name: "Malaysia Super League", date: "2026-03-01", endDate: "2026-12-31", type: "sports", demand: "medium", location: "Nationwide" },
+            { id: 12, name: " Thaipusam", date: "2026-02-03", endDate: "2026-02-03", type: "festival", demand: "medium", location: "Kuala Lumpur" },
+        ];
+
+        const demandData = {
+            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+            KL: [75, 85, 95, 60, 55, 50, 70, 85, 65, 60, 75, 90],
+            Penang: [70, 80, 90, 55, 50, 45, 60, 75, 60, 55, 70, 85],
+            Johor: [60, 70, 80, 50, 45, 40, 55, 65, 50, 45, 60, 75],
+            Langkawi: [65, 75, 85, 70, 60, 55, 65, 75, 60, 55, 65, 80],
+            Malacca: [55, 65, 75, 45, 40, 35, 50, 60, 45, 40, 55, 70]
+        };
+
+        const locations = [
+            { name: "Kuala Lumpur", competition: "high", baseScore: 75 },
+            { name: "Penang", competition: "medium", baseScore: 70 },
+            { name: "Johor Bahru", competition: "medium", baseScore: 65 },
+            { name: "Langkawi", competition: "low", baseScore: 80 },
+            { name: "Malacca", competition: "low", baseScore: 60 },
+            { name: "Kota Kinabalu", competition: "low", baseScore: 70 },
+            { name: "Kuching", competition: "low", baseScore: 65 }
+        ];
+
+        const propertyTypes = ["Apartment", "Hotel", "Villa", "House", "Studio"];
+
+        // Components
+        function Sidebar({ activeTab, setActiveTab }) {
+            const tabs = [
+                { id: 'calendar', icon: 'bi-calendar3', label: 'Event Calendar' },
+                { id: 'demand', icon: 'bi-graph-up-arrow', label: 'Demand Forecaster' },
+                { id: 'opportunity', icon: 'bi-calculator', label: 'Opportunity Score' },
+                { id: 'pricing', icon: 'bi-currency-dollar', label: 'Pricing Intelligence' },
+                { id: 'heatmap', icon: 'bi-map', label: 'Competitor Heatmap' }
+            ];
+            
+            return (
+                <div className="sidebar">
+                    <div className="brand">
+                        <i className="bi bi-building"></i> STRA Hub
+                    </div>
+                    <nav className="nav flex-column">
+                        {tabs.map(tab => (
+                            <a key={tab.id} className={`nav-link ${activeTab === tab.id ? 'active' : ''}`} 
+                               onClick={() => setActiveTab(tab.id)}>
+                                <i className={`bi ${tab.icon} me-2`}></i>
+                                {tab.label}
+                            </a>
+                        ))}
+                    </nav>
+                </div>
+            );
+        }
+
+        function EventCalendar() {
+            const [selectedMonth, setSelectedMonth] = useState("all");
+            
+            const filteredEvents = selectedMonth === "all" 
+                ? malaysiaEvents 
+                : malaysiaEvents.filter(e => e.date.startsWith(selectedMonth));
+            
+            const formatDate = (dateStr) => {
+                const date = new Date(dateStr);
+                return date.toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+            };
+
+            return (
+                <div>
+                    <div className="d-flex justify-content-between align-items-center mb-4">
+                        <select className="form-select w-auto" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)}>
+                            <option value="all">All Months</option>
+                            <option value="2026-01">January 2026</option>
+                            <option value="2026-02">February 2026</option>
+                            <option value="2026-03">March 2026</option>
+                            <option value="2026-04">April 2026</option>
+                            <option value="2026-05">May 2026</option>
+                            <option value="2026-10">October 2026</option>
+                            <option value="2026-08">August 2026</option>
+                            <option value="2027-02">February 2027</option>
+                        </select>
+                    </div>
+                    <div className="row">
+                        {filteredEvents.map(event => (
+                            <div key={event.id} className="col-md-6 col-lg-4">
+                                <div className={`event-card ${event.demand}-demand`}>
+                                    <div className="d-flex justify-content-between align-items-start mb-2">
+                                        <span className={`demand-badge demand-${event.demand}`}>
+                                            {event.demand.toUpperCase()} DEMAND
+                                        </span>
+                                        <small className="text-muted">
+                                            <i className="bi bi-geo-alt"></i> {event.location}
+                                        </small>
+                                    </div>
+                                    <h6 className="mb-1">{event.name}</h6>
+                                    <p className="mb-0 text-muted small">
+                                        <i className="bi bi-calendar"></i> {formatDate(event.date)} - {formatDate(event.endDate)}
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function DemandForecaster() {
+            const [chart, setChart] = useState(null);
+            const [selectedArea, setSelectedArea] = useState("KL");
+            
+            useEffect(() => {
+                if (chart) chart.destroy();
+                
+                const ctx = document.getElementById('demandChart').getContext('2d');
+                const newChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: demandData.labels,
+                        datasets: [{
+                            label: `${selectedArea} Demand Index`,
+                            data: demandData[selectedArea],
+                            backgroundColor: 'rgba(30, 58, 95, 0.8)',
+                            borderColor: '#1e3a5f',
+                            borderWidth: 2,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: { display: true, text: 'Demand Index' }
+                            }
+                        }
+                    }
+                });
+                setChart(newChart);
+            }, [selectedArea]);
+
+            const getPeakMonths = () => {
+                const data = demandData[selectedArea];
+                return demandData.labels.filter((_, i) => data[i] >= 75);
+            };
+
+            return (
+                <div>
+                    <div className="mb-4">
+                        <label className="form-label fw-bold">Select Area</label>
+                        <div className="d-flex gap-2 flex-wrap">
+                            {Object.keys(demandData).filter(k => k !== 'labels').map(area => (
+                                <button key={area} className={`btn ${selectedArea === area ? 'btn-warning' : 'btn-outline-primary'}`}
+                                    onClick={() => setSelectedArea(area)}>
+                                    {area}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="card">
+                        <div className="card-body">
+                            <canvas id="demandChart"></canvas>
+                        </div>
+                    </div>
+                    <div className="card mt-3">
+                        <div className="card-header">
+                            <i className="bi bi-info-circle me-2"></i> Insights for {selectedArea}
+                        </div>
+                        <div className="card-body">
+                            <p><strong>Peak Months:</strong> {getPeakMonths().join(', ') || 'None identified'}</p>
+                            <p><strong>Strategy:</strong> 
+                                {selectedArea === 'KL' && ' Focus on business travelers during off-peak. High concert/sports demand periods command premium pricing.'}
+                                {selectedArea === 'Penang' && ' Leverage food festival season (Nov-Dec). Cultural tourism drives consistent demand.'}
+                                {selectedArea === 'Langkawi' && ' Peak season May-Sep aligns with school holidays. Eco-tourism growing market.'}
+                                {selectedArea === 'Johor' && ' Singapore cross-border traffic drives weekends. Focus on Causeway holiday periods.'}
+                                {selectedArea === 'Malacca' && ' Heritage tourism niche. Weekends and school holidays key. Lower competition.'}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function OpportunityCalculator() {
+            const [location, setLocation] = useState("Kuala Lumpur");
+            const [propertyType, setPropertyType] = useState("Apartment");
+            const [score, setScore] = useState(null);
+            
+            const calculateScore = () => {
+                const loc = locations.find(l => l.name === location);
+                const now = new Date();
+                const currentMonth = now.getMonth();
+                
+                // Event proximity (30%)
+                const upcomingEvents = malaysiaEvents.filter(e => {
+                    const eventDate = new Date(e.date);
+                    const daysUntil = (eventDate - now) / (1000 * 60 * 60 * 24);
+                    return daysUntil > 0 && daysUntil < 60;
+                });
+                const eventScore = Math.min(100, upcomingEvents.length * 25);
+                
+                // Competition (30%)
+                let compScore = 30;
+                if (loc.competition === 'medium') compScore = 60;
+                if (loc.competition === 'high') compScore = 85;
+                
+                // Seasonality (40%) - higher in peak months
+                const peakMonths = [0, 1, 2, 7, 11]; // Jan, Feb, Mar, Aug, Dec
+                const seasonScore = peakMonths.includes(currentMonth) ? 90 : 50;
+                
+                // Property type modifier
+                let propMod = 1;
+                if (propertyType === 'Villa') propMod = 1.1;
+                if (propertyType === 'Hotel') propMod = 0.95;
+                
+                const finalScore = Math.min(100, Math.round((eventScore * 0.3 + compScore * 0.3 + seasonScore * 0.4) * propMod));
+                setScore(finalScore);
+            };
+            
+            useEffect(() => {
+                calculateScore();
+            }, [location, propertyType]);
+            
+            const getScoreClass = () => {
+                if (!score) return '';
+                if (score >= 75) return 'score-high';
+                if (score >= 50) return 'score-medium';
+                return 'score-low';
+            };
+
+            return (
+                <div>
+                    <div className="row">
+                        <div className="col-md-6">
+                            <div className="card">
+                                <div className="card-header">
+                                    <i className="bi bi-sliders me-2"></i> Input Parameters
+                                </div>
+                                <div className="card-body">
+                                    <div className="mb-3">
+                                        <label className="form-label fw-bold">Location</label>
+                                        <select className="form-select" value={location} onChange={e => setLocation(e.target.value)}>
+                                            {locations.map(loc => (
+                                                <option key={loc.name} value={loc.name}>{loc.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="mb-3">
+                                        <label className="form-label fw-bold">Property Type</label>
+                                        <select className="form-select" value={propertyType} onChange={e => setPropertyType(e.target.value)}>
+                                            {propertyTypes.map(type => (
+                                                <option key={type} value={type}>{type}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-md-6">
+                            <div className="card">
+                                <div className="card-header">
+                                    <i className="bi bi-star me-2"></i> Opportunity Score
+                                </div>
+                                <div className="card-body text-center py-4">
+                                    <div className={`score-circle ${getScoreClass()}`}>
+                                        {score || 0}
+                                    </div>
+                                    <p className="mt-3 text-muted">
+                                        {score >= 75 && "🚀 Excellent opportunity - Act now!"}
+                                        {score >= 50 && score < 75 && "⚡ Good opportunity - Worth exploring"}
+                                        {score < 50 && "⚠️ Challenging - Need more data"}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card mt-3">
+                        <div className="card-header">
+                            <i className="bi bi-pie-chart me-2"></i> Score Breakdown
+                        </div>
+                        <div className="card-body">
+                            <div className="row text-center">
+                                <div className="col-4">
+                                    <h5 className="text-primary">30%</h5>
+                                    <small>Nearby Events</small>
+                                </div>
+                                <div className="col-4">
+                                    <h5 className="text-warning">30%</h5>
+                                    <small>Competition</small>
+                                </div>
+                                <div className="col-4">
+                                    <h5 className="text-success">40%</h5>
+                                    <small>Seasonality</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function PricingIntelligence() {
+            const [selectedEvent, setSelectedEvent] = useState(malaysiaEvents[0]);
+            
+            const getSurgeMultiplier = (demand) => {
+                switch(demand) {
+                    case 'high': return { value: '2.5x', class: 'text-danger' };
+                    case 'medium': return { value: '1.5x', class: 'text-warning' };
+                    default: return { value: '1.0x', class: 'text-success' };
+                }
+            };
+            
+            const surge = getSurgeMultiplier(selectedEvent.demand);
+            
+            return (
+                <div>
+                    <div className="row">
+                        <div className="col-md-6">
+                            <div className="card">
+                                <div className="card-header">
+                                    <i className="bi bi-lightning me-2"></i> Select Event
+                                </div>
+                                <div className="card-body" style={{maxHeight: '400px', overflowY: 'auto'}}>
+                                    {malaysiaEvents.map(event => (
+                                        <div key={event.id} 
+                                             className={`event-card ${selectedEvent.id === event.id ? 'border-primary' : ''}`}
+                                             style={{cursor: 'pointer', border: selectedEvent.id === event.id ? '2px solid #1e3a5f' : '1px solid #ddd'}}
+                                             onClick={() => setSelectedEvent(event)}>
+                                            <div className="d-flex justify-content-between">
+                                                <strong>{event.name}</strong>
+                                                <span className={`demand-badge demand-${event.demand}`}>{event.demand}</span>
+                                            </div>
+                                            <small className="text-muted">{event.date} | {event.location}</small>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-md-6">
+                            <div className="card">
+                                <div className="card-header">
+                                    <i className="bi bi-cash-stack me-2"></i> Pricing Recommendation
+                                </div>
+                                <div className="card-body text-center py-5">
+                                    <h6 className="text-muted mb-3">Recommended Surge Multiplier</h6>
+                                    <div className={`surge-indicator ${surge.class}`}>
+                                        {surge.value}
+                                    </div>
+                                    <hr/>
+                                    <div className="row mt-4">
+                                        <div className="col-6">
+                                            <small className="text-muted">Base Rate</small>
+                                            <h5>RM 200</h5>
+                                        </div>
+                                        <div className="col-6">
+                                            <small className="text-muted">Event Rate</small>
+                                            <h5 className="text-success">RM {Math.round(200 * parseFloat(surge.value))}</h5>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="card mt-3">
+                                <div className="card-header">
+                                    <i className="bi bi-lightbulb me-2"></i> Tips
+                                </div>
+                                <div className="card-body">
+                                    <ul className="mb-0">
+                                        <li>Start surge pricing 7 days before major events</li>
+                                        <li>Monitor competitor rates during high-demand periods</li>
+                                        <li>Offer early-bird discounts to fill inventory</li>
+                                        <li>Keep minimum 2-night stay requirements during peak</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function CompetitorHeatmap() {
+            const areas = [
+                { name: 'Kuala Lumpur', density: 'high', units: 2450, avgRate: 280 },
+                { name: 'Penang', density: 'medium', units: 1200, avgRate: 220 },
+                { name: 'Johor Bahru', density: 'medium', units: 980, avgRate: 180 },
+                { name: 'Langkawi', density: 'low', units: 450, avgRate: 350 },
+                { name: 'Malacca', density: 'low', units: 520, avgRate: 160 },
+                { name: 'Kota Kinabalu', density: 'low', units: 380, avgRate: 240 },
+                { name: 'Kuching', density: 'low', units: 290, avgRate: 200 },
+                { name: 'Cameron Highlands', density: 'low', units: 180, avgRate: 150 },
+                { name: 'Port Dickson', density: 'low', units: 220, avgRate: 140 },
+                { name: 'Kuala Terengganu', density: 'low', units: 150, avgRate: 120 }
+            ];
+
+            const getHeatClass = (density) => `heat-${density}`;
+
+            return (
+                <div>
+                    <div className="card">
+                        <div className="card-header">
+                            <i className="bi bi-grid-3x3 me-2"></i> STRA Density by Area
+                        </div>
+                        <div className="card-body">
+                            <div className="heatmap-grid">
+                                {areas.map(area => (
+                                    <div key={area.name} className={`heatmap-cell ${getHeatClass(area.density)}`}>
+                                        <div>{area.name}</div>
+                                        <small>{area.units} units</small>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="d-flex justify-content-center gap-4 mt-3">
+                                <span><span className="heat-low d-inline-block me-2" style={{width: 20, height: 20, borderRadius: 4}}></span> Low Competition</span>
+                                <span><span className="heat-medium d-inline-block me-2" style={{width: 20, height: 20, borderRadius: 4}}></span> Medium</span>
+                                <span><span className="heat-high d-inline-block me-2" style={{width: 20, height: 20, borderRadius: 4}}></span> High</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="card mt-3">
+                        <div className="card-header">
+                            <i className="bi bi-table me-2"></i> Detailed Breakdown
+                        </div>
+                        <div className="card-body">
+                            <table className="table">
+                                <thead>
+                                    <tr>
+                                        <th>Area</th>
+                                        <th>Density</th>
+                                        <th>Active STRA Units</th>
+                                        <th>Avg. Daily Rate</th>
+                                        <th>Opportunity</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {areas.sort((a,b) => b.units - a.units).map(area => (
+                                        <tr key={area.name}>
+                                            <td>{area.name}</td>
+                                            <td><span className={`demand-badge demand-${area.density === 'high' ? 'high' : area.density === 'medium' ? 'medium' : 'low'}`}>{area.density}</span></td>
+                                            <td>{area.units.toLocaleString()}</td>
+                                            <td>RM {area.avgRate}</td>
+                                            <td>{area.density === 'low' ? '⭐⭐⭐ High' : area.density === 'medium' ? '⭐⭐ Medium' : '⭐ Low'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('calendar');
+            
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'calendar': return <EventCalendar />;
+                    case 'demand': return <DemandForecaster />;
+                    case 'opportunity': return <OpportunityCalculator />;
+                    case 'pricing': return <PricingIntelligence />;
+                    case 'heatmap': return <CompetitorHeatmap />;
+                    default: return <EventCalendar />;
+                }
+            };
+
+            const getPageTitle = () => {
+                switch(activeTab) {
+                    case 'calendar': return 'Event Calendar';
+                    case 'demand': return 'Demand Forecaster';
+                    case 'opportunity': return 'Opportunity Score Calculator';
+                    case 'pricing': return 'Pricing Intelligence';
+                    case 'heatmap': return 'Competitor Heatmap';
+                    default: return 'Dashboard';
+                }
+            };
+
+            return (
+                <div className="d-flex">
+                    <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+                    <div className="main-content">
+                        <h1 className="page-title">STRA Market Intelligence Hub</h1>
+                        <p className="page-subtitle">Surprise-5 Market Analytics Dashboard</p>
+                        {renderContent()}
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
